@@ -1,0 +1,22 @@
+{
+  "name": "tasks-api-frontend",
+  "version": "1.0.0",
+  "description": "Tasks Manager Frontend",
+  "private": true,
+  "scripts": {
+    "dev": "python3 -m http.server 8000 --directory frontend",
+    "preview": "python3 -m http.server 8000 --directory frontend",
+    "build": "node build.js && python3 -m http.server 8000 --directory frontend",
+    "vercel-build": "node build.js"
+  },
+  "keywords": [
+    "tasks",
+    "todo",
+    "react"
+  ],
+  "author": "Student",
+  "license": "MIT",
+  "dependencies": {
+    "dotenv": "^17.2.3"
+  }
+}

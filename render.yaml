@@ -1,0 +1,16 @@
+services:
+  # Backend API сервис
+  - type: web
+    name: tasks-api-backend
+    env: go
+    region: frankfurt
+    plan: free
+    buildCommand: go build -o main cmd/main.go
+    startCommand: ./main
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: GOEXPERIMENT
+        value: rangefunc
+    healthCheckPath: /tasks
+    autoDeploy: true

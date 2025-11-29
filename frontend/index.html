@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tasks Manager</title>
+    <script crossorigin src="https://unpkg.com/react@18.2.0/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone@7.23.5/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-50 to-slate-100 min-h-screen">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        const API_URL = '__API_URL_PLACEHOLDER__';
+
+        // Компонент для создания/редактирования задачи
+        function TaskForm({ task, onSave, onCancel }) {
+            const [formData, setFormData] = useState({
+                title: task?.title || '',
+                content: task?.content || '',
+                status: task?.status || 'todo',
+                priority: task?.priority || 'normal',
+                tags: task?.tags?.join(', ') || '',
+                dueDate: task?.dueDate ? new Date(task.dueDate).toISOString().slice(0, 16) : ''
+            });
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                const data = {
+                    ...formData,
+                    tags: formData.tags.split(',').map(t => t.trim()).filter(Boolean),
+                    dueDate: formData.dueDate ? new Date(formData.dueDate).toISOString() : null
+                };
+                onSave(data);
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+                    <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+                        <div className="p-6 border-b border-slate-200">
+                            <h2 className="text-2xl font-bold text-slate-800">
+                                {task ? 'Редактировать задачу' : 'Новая задача'}
+                            </h2>
+                        </div>
+                        
+                        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    Название *
+                                </label>
+                                <input
+                                    type="text"
+                                    required
+                                    maxLength={200}
+                                    value={formData.title}
+                                    onChange={(e) => setFormData({...formData, title: e.target.value})}
+                                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    placeholder="Введите название задачи"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    Описание
+                                </label>
+                                <textarea
+                                    maxLength={5000}
+                                    value={formData.content}
+                                    onChange={(e) => setFormData({...formData, content: e.target.value})}
+                                    rows={4}
+                                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    placeholder="Введите описание задачи"
+                                />
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-700 mb-1">
+                                        Статус
+                                    </label>
+                                    <select
+                                        value={formData.status}
+                                        onChange={(e) => setFormData({...formData, status: e.target.value})}
+                                        className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    >
+                                        <option value="todo">К выполнению</option>
+                                        <option value="in_progress">В процессе</option>
+                                        <option value="done">Выполнено</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-700 mb-1">
+                                        Приоритет
+                                    </label>
+                                    <select
+                                        value={formData.priority}
+                                        onChange={(e) => setFormData({...formData, priority: e.target.value})}
+                                        className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    >
+                                        <option value="low">Низкий</option>
+                                        <option value="normal">Обычный</option>
+                                        <option value="high">Высокий</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    Теги (через запятую)
+                                </label>
+                                <input
+                                    type="text"
+                                    value={formData.tags}
+                                    onChange={(e) => setFormData({...formData, tags: e.target.value})}
+                                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    placeholder="работа, срочно, важное"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    Дедлайн
+                                </label>
+                                <input
+                                    type="datetime-local"
+                                    value={formData.dueDate}
+                                    onChange={(e) => setFormData({...formData, dueDate: e.target.value})}
+                                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                />
+                            </div>
+
+                            <div className="flex gap-3 pt-4">
+                                <button
+                                    type="submit"
+                                    className="flex-1 bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 transition-colors"
+                                >
+                                    {task ? 'Сохранить' : 'Создать'}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={onCancel}
+                                    className="flex-1 bg-slate-200 text-slate-700 py-2.5 rounded-lg font-medium hover:bg-slate-300 transition-colors"
+                                >
+                                    Отмена
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            );
+        }
+
+        // Карточка задачи
+        function TaskCard({ task, onEdit, onDelete, onStatusChange }) {
+            const statusColors = {
+                todo: 'bg-slate-100 text-slate-700',
+                in_progress: 'bg-blue-100 text-blue-700',
+                done: 'bg-green-100 text-green-700'
+            };
+
+            const priorityColors = {
+                low: 'bg-gray-100 text-gray-600',
+                normal: 'bg-yellow-100 text-yellow-700',
+                high: 'bg-red-100 text-red-700'
+            };
+
+            const statusNames = {
+                todo: 'К выполнению',
+                in_progress: 'В процессе',
+                done: 'Выполнено'
+            };
+
+            const priorityNames = {
+                low: 'Низкий',
+                normal: 'Обычный',
+                high: 'Высокий'
+            };
+
+            return (
+                <div className="bg-white rounded-xl shadow-sm hover:shadow-md transition-all p-5 border border-slate-200">
+                    <div className="flex justify-between items-start mb-3">
+                        <h3 className="text-lg font-semibold text-slate-800 flex-1">{task.title}</h3>
+                        <div className="flex gap-2">
+                            <button
+                                onClick={() => onEdit(task)}
+                                className="text-blue-600 hover:text-blue-700 p-1"
+                                title="Редактировать"
+                            >
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                            </button>
+                            <button
+                                onClick={() => onDelete(task.id)}
+                                className="text-red-600 hover:text-red-700 p-1"
+                                title="Удалить"
+                            >
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    {task.content && (
+                        <p className="text-slate-600 text-sm mb-3 line-clamp-2">{task.content}</p>
+                    )}
+
+                    <div className="flex flex-wrap gap-2 mb-3">
+                        <span className={`px-3 py-1 rounded-full text-xs font-medium ${statusColors[task.status]}`}>
+                            {statusNames[task.status]}
+                        </span>
+                        <span className={`px-3 py-1 rounded-full text-xs font-medium ${priorityColors[task.priority]}`}>
+                            {priorityNames[task.priority]}
+                        </span>
+                    </div>
+
+                    {task.tags && task.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-2 mb-3">
+                            {task.tags.map((tag, idx) => (
+                                <span key={idx} className="px-2 py-1 bg-slate-100 text-slate-600 rounded text-xs">
+                                    #{tag}
+                                </span>
+                            ))}
+                        </div>
+                    )}
+
+                    {task.dueDate && (
+                        <div className="text-xs text-slate-500 mb-3">
+                            📅 {new Date(task.dueDate).toLocaleString('ru-RU')}
+                        </div>
+                    )}
+
+                    <div className="flex gap-2">
+                        {task.status !== 'done' && (
+                            <button
+                                onClick={() => onStatusChange(task.id, task.status === 'todo' ? 'in_progress' : 'done')}
+                                className="text-xs bg-blue-50 text-blue-700 px-3 py-1.5 rounded-lg hover:bg-blue-100 transition-colors font-medium"
+                            >
+                                {task.status === 'todo' ? '▶️ Начать' : '✅ Завершить'}
+                            </button>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        // Главное приложение
+        function App() {
+            const [tasks, setTasks] = useState([]);
+            const [loading, setLoading] = useState(true);
+            const [error, setError] = useState(null);
+            const [showForm, setShowForm] = useState(false);
+            const [editingTask, setEditingTask] = useState(null);
+            const [filters, setFilters] = useState({
+                status: '',
+                search: '',
+                tag: ''
+            });
+            const [page, setPage] = useState(1);
+            const [totalPages, setTotalPages] = useState(1);
+
+            useEffect(() => {
+                loadTasks();
+            }, [filters, page]);
+
+            const loadTasks = async () => {
+                try {
+                    setLoading(true);
+                    const params = new URLSearchParams();
+                    if (filters.status) params.append('status', filters.status);
+                    if (filters.search) params.append('q', filters.search);
+                    if (filters.tag) params.append('tag', filters.tag);
+                    params.append('page', page);
+                    params.append('pageSize', '12');
+
+                    const response = await fetch(`${API_URL}/tasks?${params}`);
+                    if (!response.ok) throw new Error('Ошибка загрузки задач');
+                    
+                    const data = await response.json();
+                    setTasks(data.items || []);
+                    setTotalPages(data.totalPages || 1);
+                    setError(null);
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const handleCreate = async (data) => {
+                try {
+                    const response = await fetch(`${API_URL}/tasks`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(data)
+                    });
+                    
+                    if (!response.ok) {
+                        const errorData = await response.json();
+                        throw new Error(errorData.error?.message || 'Ошибка создания');
+                    }
+                    
+                    setShowForm(false);
+                    loadTasks();
+                } catch (err) {
+                    alert(err.message);
+                }
+            };
+
+            const handleUpdate = async (data) => {
+                try {
+                    const response = await fetch(`${API_URL}/tasks/${editingTask.id}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(data)
+                    });
+                    
+                    if (!response.ok) {
+                        const errorData = await response.json();
+                        throw new Error(errorData.error?.message || 'Ошибка обновления');
+                    }
+                    
+                    setEditingTask(null);
+                    loadTasks();
+                } catch (err) {
+                    alert(err.message);
+                }
+            };
+
+            const handleDelete = async (id) => {
+                if (!confirm('Удалить эту задачу?')) return;
+                
+                try {
+                    const response = await fetch(`${API_URL}/tasks/${id}`, {
+                        method: 'DELETE'
+                    });
+                    
+                    if (!response.ok) throw new Error('Ошибка удаления');
+                    loadTasks();
+                } catch (err) {
+                    alert(err.message);
+                }
+            };
+
+            const handleStatusChange = async (id, newStatus) => {
+                try {
+                    const response = await fetch(`${API_URL}/tasks/${id}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ status: newStatus })
+                    });
+                    
+                    if (!response.ok) throw new Error('Ошибка обновления статуса');
+                    loadTasks();
+                } catch (err) {
+                    alert(err.message);
+                }
+            };
+
+            return (
+                <div className="min-h-screen p-4 md:p-8">
+                    <div className="max-w-7xl mx-auto">
+                        {/* Header */}
+                        <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
+                            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                                <div>
+                                    <h1 className="text-3xl font-bold text-slate-800 mb-1">📋 Task Manager</h1>
+                                    <p className="text-slate-600">Управление вашими задачами - сделано artromone с любовью ♥</p>
+                                </div>
+                                <button
+                                    onClick={() => setShowForm(true)}
+                                    className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-3 rounded-xl font-medium hover:from-blue-700 hover:to-blue-800 transition-all shadow-md hover:shadow-lg"
+                                >
+                                    + Новая задача
+                                </button>
+                            </div>
+
+                            {/* Filters */}
+                            <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <input
+                                    type="text"
+                                    placeholder="🔍 Поиск по названию..."
+                                    value={filters.search}
+                                    onChange={(e) => {
+                                        setFilters({...filters, search: e.target.value});
+                                        setPage(1);
+                                    }}
+                                    className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                />
+                                <select
+                                    value={filters.status}
+                                    onChange={(e) => {
+                                        setFilters({...filters, status: e.target.value});
+                                        setPage(1);
+                                    }}
+                                    className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                >
+                                    <option value="">Все статусы</option>
+                                    <option value="todo">К выполнению</option>
+                                    <option value="in_progress">В процессе</option>
+                                    <option value="done">Выполнено</option>
+                                </select>
+                                <input
+                                    type="text"
+                                    placeholder="🏷️ Фильтр по тегу..."
+                                    value={filters.tag}
+                                    onChange={(e) => {
+                                        setFilters({...filters, tag: e.target.value});
+                                        setPage(1);
+                                    }}
+                                    className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                />
+                            </div>
+                        </div>
+
+                        {/* Error */}
+                        {error && (
+                            <div className="bg-red-50 border border-red-200 text-red-700 px-6 py-4 rounded-xl mb-6">
+                                ❌ {error}
+                            </div>
+                        )}
+
+                        {/* Loading */}
+                        {loading ? (
+                            <div className="text-center py-12">
+                                <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-blue-500 border-t-transparent"></div>
+                                <p className="text-slate-600 mt-4">Загрузка задач...</p>
+                            </div>
+                        ) : tasks.length === 0 ? (
+                            <div className="text-center py-12 bg-white rounded-2xl shadow-sm">
+                                <div className="text-6xl mb-4">📝</div>
+                                <p className="text-xl text-slate-600 mb-2">Нет задач</p>
+                                <p className="text-slate-500">Создайте свою первую задачу!</p>
+                            </div>
+                        ) : (
+                            <>
+                                {/* Tasks Grid */}
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+                                    {tasks.map(task => (
+                                        <TaskCard
+                                            key={task.id}
+                                            task={task}
+                                            onEdit={setEditingTask}
+                                            onDelete={handleDelete}
+                                            onStatusChange={handleStatusChange}
+                                        />
+                                    ))}
+                                </div>
+
+                                {/* Pagination */}
+                                {totalPages > 1 && (
+                                    <div className="flex justify-center gap-2">
+                                        <button
+                                            onClick={() => setPage(p => Math.max(1, p - 1))}
+                                            disabled={page === 1}
+                                            className="px-4 py-2 bg-white border border-slate-300 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-slate-50"
+                                        >
+                                            ← Назад
+                                        </button>
+                                        <span className="px-4 py-2 bg-white border border-slate-300 rounded-lg">
+                                            {page} из {totalPages}
+                                        </span>
+                                        <button
+                                            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                                            disabled={page === totalPages}
+                                            className="px-4 py-2 bg-white border border-slate-300 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-slate-50"
+                                        >
+                                            Вперед →
+                                        </button>
+                                    </div>
+                                )}
+                            </>
+                        )}
+
+                        {/* Forms */}
+                        {showForm && (
+                            <TaskForm
+                                onSave={handleCreate}
+                                onCancel={() => setShowForm(false)}
+                            />
+                        )}
+                        {editingTask && (
+                            <TaskForm
+                                task={editingTask}
+                                onSave={handleUpdate}
+                                onCancel={() => setEditingTask(null)}
+                            />
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>

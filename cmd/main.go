@@ -20,9 +20,9 @@ func main() {
 
 	mux.HandleFunc("GET /tasks", h.HandleTasks)
 	mux.HandleFunc("POST /tasks", h.HandleCreateTask)
-
+	mux.HandleFunc("Get /tasks/{id}", h.HandleTaskByID)
 	handler := middleware.CORSMiddleware(mux)
 
-	log.Println("listening on: 3000")
-	log.Fatal(http.ListenAndServe("localhost:3000", handler))
+	log.Println("listening on: 8080")
+	log.Fatal(http.ListenAndServe("localhost:8080", handler))
 }

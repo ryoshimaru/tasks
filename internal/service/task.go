@@ -5,9 +5,7 @@ import (
 )
 
 func (m *MemoryStorage) AddTask(taskToAdd model.Task) {
-	m.mu.Lock()
 	m.tasks = append(m.tasks, taskToAdd)
-	m.mu.Unlock()
 }
 
 func (m *MemoryStorage) GetAll() []model.Task {

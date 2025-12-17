@@ -5,29 +5,27 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/art-r00m/tasks-rest-ryoshimaru.git/internal/model"
 	"github.com/art-r00m/tasks-rest-ryoshimaru.git/internal/service"
 	"github.com/go-playground/validator/v10"
+	"github.com/google/uuid"
 )
 
 type TaskHandler struct {
-	memory    *service.MemoryStorage
-	currentID atomic.Int64
-	validate  *validator.Validate
+	memory   *service.MemoryStorage
+	validate *validator.Validate
 }
 
 func NewTaskHandler(s *service.MemoryStorage) *TaskHandler {
 	return &TaskHandler{
-		memory:    s,
-		currentID: atomic.Int64{},
-		validate:  validator.New(),
+		memory:   s,
+		validate: validator.New(),
 	}
 }
 
-func (h *TaskHandler) HandleTasks(w http.ResponseWriter, r *http.Request) {
+func (h *TaskHandler) HandleTasks(w http.ResponseWriter, r *http.Request) { // GET /tasks
 	if r.Method != http.MethodGet {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
@@ -89,7 +87,23 @@ func (h *TaskHandler) HandleTasks(w http.ResponseWriter, r *http.Request) {
 
 }
 
-func (h *TaskHandler) HandleCreateTask(w http.ResponseWriter, r *http.Request) {
+func (h *TaskHandler) HandleTaskByID(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+
+	tasks := h.memory.GetAll()
+
+	for _, task := range tasks {
+		if task.ID == id {
+			w.Header().Set("Content-Type", "application/json")
+			response := task
+			_ = json.NewEncoder(w).Encode(response)
+			return
+		}
+	}
+	//дописать обработку ошибок
+}
+
+func (h *TaskHandler) HandleCreateTask(w http.ResponseWriter, r *http.Request) { // POST /tasks
 	if r.Method != http.MethodPost {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
@@ -119,10 +133,8 @@ func (h *TaskHandler) HandleCreateTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.currentID.Add(1)
-	task.ID = int(h.currentID.Load())
 	task.CreatedAt = time.Now()
-
+	task.ID = uuid.NewString()
 	h.memory.AddTask(task)
 
 	w.Header().Set("Content-Type", "application/json")

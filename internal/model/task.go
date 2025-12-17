@@ -25,7 +25,7 @@ func (t *Task) IsTaskContainsTags(tags []string) bool {
 }
 
 type Task struct {
-	ID        int       `json:"id"`
+	ID        string    `json:"id"`
 	Title     string    `json:"title" validate:"required,min=1,max=200"`
 	Content   string    `json:"content" validate:"required,max=500"`
 	Status    string    `json:"status" validate:"required,oneof=todo in_progress done"`

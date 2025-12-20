@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -36,9 +37,16 @@ func (h *TaskHandler) HandleTasks(w http.ResponseWriter, r *http.Request) { // G
 	status := q.Get("status")
 	tags := q["tag"]
 	search := q.Get("q")
-	//sort := q.Get("sort")
+	sortParametr := q.Get("sort")
 	pageStr := q.Get("page")
 	pageSizeStr := q.Get("pageSize")
+
+	if pageStr == "" {
+		pageStr = "1"
+	}
+	if pageSizeStr == "" {
+		pageSizeStr = "10"
+	}
 
 	pageSize, err := strconv.Atoi(pageSizeStr)
 	if err != nil {
@@ -69,9 +77,32 @@ func (h *TaskHandler) HandleTasks(w http.ResponseWriter, r *http.Request) { // G
 		filteredTasks = append(filteredTasks, task)
 	}
 
-	w.Header().Set("Content-Type", "application/json")
+	if sortParametr == "asc" {
+		sort.Slice(filteredTasks, func(i, j int) bool {
+			return filteredTasks[i].CreatedAt.Before(filteredTasks[j].CreatedAt)
+		})
+	} else {
+		sort.Slice(filteredTasks, func(i, j int) bool {
+			return filteredTasks[i].CreatedAt.After(filteredTasks[j].CreatedAt)
+		})
+	}
 
-	totalPages := len(filteredTasks)/pageSize + 1
+	total := len(filteredTasks)
+	totalPages := (total + pageSize - 1) / pageSize
+
+	start := (page - 1) * pageSize
+	end := start + pageSize
+
+	if start > total {
+		start = total
+	}
+	if end > total {
+		end = total
+	}
+
+	paginatedTasks := filteredTasks[start:end]
+
+	w.Header().Set("Content-Type", "application/json")
 
 	response := []struct {
 		Items      []model.Task `json:"items"`
@@ -80,14 +111,19 @@ func (h *TaskHandler) HandleTasks(w http.ResponseWriter, r *http.Request) { // G
 		Total      int          `json:"total"`
 		TotalPages int          `json:"totalPages"`
 	}{
-		{filteredTasks, page, pageSize, len(filteredTasks), totalPages},
+		{paginatedTasks, page, pageSize, total, totalPages},
 	}
 
 	_ = json.NewEncoder(w).Encode(response)
 
 }
 
-func (h *TaskHandler) HandleTaskByID(w http.ResponseWriter, r *http.Request) {
+func (h *TaskHandler) HandleTaskByID(w http.ResponseWriter, r *http.Request) { // GET /tasks/{id}
+	if r.Method != http.MethodGet {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
 	id := r.PathValue("id")
 
 	tasks := h.memory.GetAll()
@@ -100,7 +136,50 @@ func (h *TaskHandler) HandleTaskByID(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	//дописать обработку ошибок
+
+	w.WriteHeader(http.StatusNotFound)
+}
+
+func (h *TaskHandler) HandlePatchTaskByID(w http.ResponseWriter, r *http.Request) { // PATCH /tasks/{id}
+	if r.Method != http.MethodPatch {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	id := r.PathValue("id")
+	var task model.Task
+
+	if err := json.NewDecoder(r.Body).Decode(&task); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	updatedTask, err := h.memory.UpdateTask(id, task)
+	if err != nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(updatedTask)
+
+}
+
+func (h *TaskHandler) HandleDeleteTaskByID(w http.ResponseWriter, r *http.Request) { // DELETE /tasks/{id}
+	if r.Method != http.MethodDelete {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	id := r.PathValue("id")
+
+	if err := h.memory.DeleteTask(id); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *TaskHandler) HandleCreateTask(w http.ResponseWriter, r *http.Request) { // POST /tasks
@@ -111,11 +190,11 @@ func (h *TaskHandler) HandleCreateTask(w http.ResponseWriter, r *http.Request) {
 
 	var task model.Task
 	if err := json.NewDecoder(r.Body).Decode(&task); err != nil {
-		http.Error(w, `{"error": {"message": "Некорректные данные"}}`, http.StatusBadRequest)
+		http.Error(w, `{"error": {"message": "Некорректные данные"}}`, http.StatusUnprocessableEntity)
 	}
 
 	if task.Title == "" {
-		http.Error(w, `{"error": {"message": "Название не может быть пустым"}}`, http.StatusBadRequest)
+		http.Error(w, `{"error": {"message": "Название не может быть пустым"}}`, http.StatusUnprocessableEntity)
 		return
 	}
 
@@ -125,7 +204,7 @@ func (h *TaskHandler) HandleCreateTask(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.validate.Struct(task); err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusBadRequest)
+		w.WriteHeader(http.StatusUnprocessableEntity)
 
 		json.NewEncoder(w).Encode(map[string]string{
 			"error": err.Error(),

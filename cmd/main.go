@@ -21,6 +21,9 @@ func main() {
 	mux.HandleFunc("GET /tasks", h.HandleTasks)
 	mux.HandleFunc("POST /tasks", h.HandleCreateTask)
 	mux.HandleFunc("Get /tasks/{id}", h.HandleTaskByID)
+	mux.HandleFunc("PATCH /tasks/{id}", h.HandlePatchTaskByID)
+	mux.HandleFunc("DELETE /tasks/{id}", h.HandleDeleteTaskByID)
+
 	handler := middleware.CORSMiddleware(mux)
 
 	log.Println("listening on: 8080")

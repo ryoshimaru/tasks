@@ -102,8 +102,6 @@ func (h *TaskHandler) HandleTasks(w http.ResponseWriter, r *http.Request) { // G
 
 	paginatedTasks := filteredTasks[start:end]
 
-	w.Header().Set("Content-Type", "application/json")
-
 	response := []struct {
 		Items      []model.Task `json:"items"`
 		Page       int          `json:"page"`
@@ -113,7 +111,8 @@ func (h *TaskHandler) HandleTasks(w http.ResponseWriter, r *http.Request) { // G
 	}{
 		{paginatedTasks, page, pageSize, total, totalPages},
 	}
-
+	w.WriteHeader(200)
+	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(response)
 
 }
@@ -131,6 +130,7 @@ func (h *TaskHandler) HandleTaskByID(w http.ResponseWriter, r *http.Request) { /
 	for _, task := range tasks {
 		if task.ID == id {
 			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(200)
 			response := task
 			_ = json.NewEncoder(w).Encode(response)
 			return
@@ -160,8 +160,8 @@ func (h *TaskHandler) HandlePatchTaskByID(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(updatedTask)
 
 }

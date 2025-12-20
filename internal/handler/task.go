@@ -28,7 +28,7 @@ func NewTaskHandler(s *service.MemoryStorage) *TaskHandler {
 
 func (h *TaskHandler) HandleTasks(w http.ResponseWriter, r *http.Request) { // GET /tasks
 	if r.Method != http.MethodGet {
-		w.WriteHeader(http.StatusMethodNotAllowed)
+		h.sendError(w, "bad_request", "Ожидался метод GET", nil)
 		return
 	}
 
@@ -50,13 +50,13 @@ func (h *TaskHandler) HandleTasks(w http.ResponseWriter, r *http.Request) { // G
 
 	pageSize, err := strconv.Atoi(pageSizeStr)
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
+		h.sendError(w, "bad_request", "Размер страницы передан в некорректном формате", nil)
 		return
 	}
 
 	page, err := strconv.Atoi(pageStr)
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
+		h.sendError(w, "bad_request", "Номер страницы передан в некорректном формате", nil)
 		return
 	}
 
@@ -120,7 +120,7 @@ func (h *TaskHandler) HandleTasks(w http.ResponseWriter, r *http.Request) { // G
 
 func (h *TaskHandler) HandleTaskByID(w http.ResponseWriter, r *http.Request) { // GET /tasks/{id}
 	if r.Method != http.MethodGet {
-		w.WriteHeader(http.StatusBadRequest)
+		h.sendError(w, "bad_request", "Ожидался метод GET", nil)
 		return
 	}
 
@@ -142,7 +142,7 @@ func (h *TaskHandler) HandleTaskByID(w http.ResponseWriter, r *http.Request) { /
 
 func (h *TaskHandler) HandlePatchTaskByID(w http.ResponseWriter, r *http.Request) { // PATCH /tasks/{id}
 	if r.Method != http.MethodPatch {
-		w.WriteHeader(http.StatusBadRequest)
+		h.sendError(w, "bad_request", "Ожидался метод PATCH", nil)
 		return
 	}
 
@@ -150,13 +150,13 @@ func (h *TaskHandler) HandlePatchTaskByID(w http.ResponseWriter, r *http.Request
 	var task model.Task
 
 	if err := json.NewDecoder(r.Body).Decode(&task); err != nil {
-		w.WriteHeader(http.StatusBadRequest)
+		h.sendError(w, "bad_request", "Переданы некорректные данные", nil)
 		return
 	}
 
 	updatedTask, err := h.memory.UpdateTask(id, task)
 	if err != nil {
-		w.WriteHeader(http.StatusNotFound)
+		h.sendError(w, "not_found", "По заданному ID не существует таски", nil)
 		return
 	}
 
@@ -168,34 +168,43 @@ func (h *TaskHandler) HandlePatchTaskByID(w http.ResponseWriter, r *http.Request
 
 func (h *TaskHandler) HandleDeleteTaskByID(w http.ResponseWriter, r *http.Request) { // DELETE /tasks/{id}
 	if r.Method != http.MethodDelete {
-		w.WriteHeader(http.StatusBadRequest)
+		h.sendError(w, "bad_request", "Ожидался метод DELETE", nil)
 		return
 	}
 
 	id := r.PathValue("id")
 
 	if err := h.memory.DeleteTask(id); err != nil {
-		w.WriteHeader(http.StatusBadRequest)
+		h.sendError(w, "not_found", "По заданному ID не существует таски", nil)
 		return
 	}
 
-	w.WriteHeader(http.StatusNoContent)
+	w.WriteHeader(204)
 }
 
 func (h *TaskHandler) HandleCreateTask(w http.ResponseWriter, r *http.Request) { // POST /tasks
 	if r.Method != http.MethodPost {
-		w.WriteHeader(http.StatusMethodNotAllowed)
+		h.sendError(w, "bad_request", "Ожидался метод POST", nil)
 		return
 	}
+
+	validationErrors := make([]model.ErrorDetails, 0)
 
 	var task model.Task
 	if err := json.NewDecoder(r.Body).Decode(&task); err != nil {
-		http.Error(w, `{"error": {"message": "Некорректные данные"}}`, http.StatusUnprocessableEntity)
+		validationErrors = append(validationErrors, model.ErrorDetails{
+			Field:   "json",
+			Rule:    "rules",
+			Message: "Ошибка при попытке конвертировать json в структуру",
+		})
 	}
 
 	if task.Title == "" {
-		http.Error(w, `{"error": {"message": "Название не может быть пустым"}}`, http.StatusUnprocessableEntity)
-		return
+		validationErrors = append(validationErrors, model.ErrorDetails{
+			Field:   "title",
+			Rule:    "required",
+			Message: "Поле Title не может быть пустым",
+		})
 	}
 
 	if task.Status == "" {
@@ -203,12 +212,7 @@ func (h *TaskHandler) HandleCreateTask(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.validate.Struct(task); err != nil {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusUnprocessableEntity)
-
-		json.NewEncoder(w).Encode(map[string]string{
-			"error": err.Error(),
-		})
+		h.sendError(w, "validation_error", "Ошибка валидации данных", validationErrors)
 		return
 	}
 
@@ -219,4 +223,17 @@ func (h *TaskHandler) HandleCreateTask(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(task)
+}
+
+func (h *TaskHandler) sendError(w http.ResponseWriter, code string, message string, details []model.ErrorDetails) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusBadRequest)
+
+	response := model.ErrorResponse{}
+	response.Error.Code = code
+	response.Error.Message = message
+	response.Error.Details = details
+	response.RequestID = "req-" + uuid.NewString()
+
+	_ = json.NewEncoder(w).Encode(response)
 }

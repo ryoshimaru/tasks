@@ -7,6 +7,14 @@ import (
 	"github.com/art-r00m/tasks-rest-ryoshimaru.git/internal/model"
 )
 
+var (
+	Not_found        = errors.New("Ресурс не найден")
+	Invalid_json     = errors.New("Неверный формат JSON")
+	Validation_error = errors.New("Ошибка валидации полей")
+	Bad_request      = errors.New("Некорректные параметры запроса")
+	Internal_error   = errors.New("Внутренная ошибка сервера")
+)
+
 func (m *MemoryStorage) AddTask(taskToAdd model.Task) {
 	m.tasks = append(m.tasks, taskToAdd)
 }
@@ -24,7 +32,7 @@ func (m *MemoryStorage) DeleteTask(id string) error {
 			return nil
 		}
 	}
-	return errors.New("не найдено таски по такому id")
+	return Not_found
 }
 
 func (m *MemoryStorage) UpdateTask(id string, updateTask model.Task) (model.Task, error) {
@@ -53,5 +61,5 @@ func (m *MemoryStorage) UpdateTask(id string, updateTask model.Task) (model.Task
 		}
 	}
 
-	return model.Task{}, errors.New("wrong id")
+	return model.Task{}, Not_found
 }

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"sort"
 	"strconv"
@@ -81,7 +82,7 @@ func (h *TaskHandler) HandleTasks(w http.ResponseWriter, r *http.Request) { // G
 		sort.Slice(filteredTasks, func(i, j int) bool {
 			return filteredTasks[i].CreatedAt.Before(filteredTasks[j].CreatedAt)
 		})
-	} else {
+	} else if sortParametr == "desc" {
 		sort.Slice(filteredTasks, func(i, j int) bool {
 			return filteredTasks[i].CreatedAt.After(filteredTasks[j].CreatedAt)
 		})
@@ -175,8 +176,14 @@ func (h *TaskHandler) HandleDeleteTaskByID(w http.ResponseWriter, r *http.Reques
 	id := r.PathValue("id")
 
 	if err := h.memory.DeleteTask(id); err != nil {
-		h.sendError(w, "not_found", "По заданному ID не существует таски", nil)
-		return
+		if errors.Is(err, service.Not_found) {
+			h.sendError(w, "not_found", service.Not_found.Error(), nil)
+			return
+		}
+		if errors.Is(err, service.Internal_error) {
+			h.sendError(w, "internal", service.Internal_error.Error(), nil)
+			return
+		}
 	}
 
 	w.WriteHeader(204)

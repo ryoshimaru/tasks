@@ -16,9 +16,6 @@ import (
 	"github.com/art-r00m/tasks-rest-ryoshimaru.git/internal/service"
 )
 
-// Не забудьте добавить эту строчку
-// handler := middleware.CORSMiddleware(mux)
-
 func main() {
 	mux := http.NewServeMux()
 

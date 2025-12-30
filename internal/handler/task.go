@@ -220,7 +220,7 @@ func (h *TaskHandler) HandleDeleteTaskByID(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	w.WriteHeader(204)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *TaskHandler) HandleCreateTask(w http.ResponseWriter, r *http.Request) { // POST /tasks

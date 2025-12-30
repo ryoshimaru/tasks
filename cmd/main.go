@@ -25,8 +25,10 @@ func main() {
 	handler := middleware.CORSMiddleware(mux)
 
 	server := &http.Server{
-		Addr:    ":8080",
-		Handler: handler,
+		Addr:         ":8080",
+		Handler:      handler,
+		ReadTimeout:  time.Second * 10,
+		WriteTimeout: time.Second * 10,
 	}
 
 	mux.HandleFunc("GET /tasks", h.HandleTasks)
